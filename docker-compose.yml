@@ -1,6 +1,6 @@
 services:
   app:
-    image: ruangkita/ruangkita:${IMAGE_TAG:-latest}
+    image: syaidan/ruangkita:${IMAGE_TAG:-latest}
     container_name: ruangkita-app
     ports:
       - "8000:8000"
