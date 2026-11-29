@@ -3,8 +3,8 @@ pipeline {
 
     environment {
         // Docker Hub & Image Configuration
-        DOCKERHUB_USER    = 'ruangkita'
-        IMAGE_NAME        = 'ruangkita/ruangkita'
+        DOCKERHUB_USER    = 'syaidan'
+        IMAGE_NAME        = 'syaidan/ruangkita'
         IMAGE_TAG         = "${env.BUILD_NUMBER}"
 
         // Jenkins Credentials IDs
@@ -77,7 +77,7 @@ pipeline {
                 )]) {
                     powershell '''
                         Write-Host "=== [Stage 4: Push Image to Docker Hub] ==="
-                        $env:DOCKER_PASS | docker login -u $env:DOCKER_USER --password-stdin
+                        $env:DOCKER_PASS.Trim() | docker login -u $env:DOCKER_USER.Trim() --password-stdin
                         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
                         docker push "$($env:IMAGE_NAME):$($env:IMAGE_TAG)"
@@ -210,7 +210,7 @@ pipeline {
                 )]) {
                     powershell '''
                         Write-Host "=== [Promote Tag: latest] ==="
-                        $env:DOCKER_PASS | docker login -u $env:DOCKER_USER --password-stdin
+                        $env:DOCKER_PASS.Trim() | docker login -u $env:DOCKER_USER.Trim() --password-stdin
                         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
                         docker tag "$($env:IMAGE_NAME):$($env:IMAGE_TAG)" "$($env:IMAGE_NAME):latest"
