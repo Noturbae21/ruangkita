@@ -75,15 +75,16 @@ pipeline {
                     usernameVariable: 'DOCKER_USER',
                     passwordVariable: 'DOCKER_PASS'
                 )]) {
-                    powershell '''
-                        Write-Host "=== [Stage 4: Push Image to Docker Hub] ==="
-                        $env:DOCKER_PASS.Trim() | docker login -u $env:DOCKER_USER.Trim() --password-stdin
-                        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                    bat '''@echo off
+                        echo === [Stage 4: Push Image to Docker Hub] ===
+                        echo Logging in to Docker Hub as user: %DOCKER_USER%
+                        echo %DOCKER_PASS%| docker login -u %DOCKER_USER% --password-stdin
+                        if errorlevel 1 exit /b %errorlevel%
 
-                        docker push "$($env:IMAGE_NAME):$($env:IMAGE_TAG)"
-                        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                        docker push %IMAGE_NAME%:%IMAGE_TAG%
+                        if errorlevel 1 exit /b %errorlevel%
 
-                        Write-Host "Pushed $($env:IMAGE_NAME):$($env:IMAGE_TAG) (tag 'latest' akan diperbarui setelah Smoke Test lulus)."
+                        echo Pushed %IMAGE_NAME%:%IMAGE_TAG% (tag 'latest' akan diperbarui setelah Smoke Test lulus).
                     '''
                 }
             }
@@ -208,18 +209,18 @@ pipeline {
                     usernameVariable: 'DOCKER_USER',
                     passwordVariable: 'DOCKER_PASS'
                 )]) {
-                    powershell '''
-                        Write-Host "=== [Promote Tag: latest] ==="
-                        $env:DOCKER_PASS.Trim() | docker login -u $env:DOCKER_USER.Trim() --password-stdin
-                        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                    bat '''@echo off
+                        echo === [Promote Tag: latest] ===
+                        echo %DOCKER_PASS%| docker login -u %DOCKER_USER% --password-stdin
+                        if errorlevel 1 exit /b %errorlevel%
 
-                        docker tag "$($env:IMAGE_NAME):$($env:IMAGE_TAG)" "$($env:IMAGE_NAME):latest"
-                        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                        docker tag %IMAGE_NAME%:%IMAGE_TAG% %IMAGE_NAME%:latest
+                        if errorlevel 1 exit /b %errorlevel%
 
-                        docker push "$($env:IMAGE_NAME):latest"
-                        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                        docker push %IMAGE_NAME%:latest
+                        if errorlevel 1 exit /b %errorlevel%
 
-                        Write-Host "Tag $($env:IMAGE_NAME):latest berhasil diperbarui ke build #$($env:IMAGE_TAG)."
+                        echo Tag %IMAGE_NAME%:latest berhasil diperbarui ke build #%IMAGE_TAG%.
                     '''
                 }
             }
