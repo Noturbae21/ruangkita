@@ -3,27 +3,24 @@ pipeline {
 
     environment {
         // Docker Hub & Image Configuration
-        DOCKERHUB_USER      = 'ruangkita'
-        IMAGE_NAME          = 'ruangkita/ruangkita'
-        IMAGE_TAG           = "${env.BUILD_NUMBER}"
+        DOCKERHUB_USER    = 'ruangkita'
+        IMAGE_NAME        = 'ruangkita/ruangkita'
+        IMAGE_TAG         = "${env.BUILD_NUMBER}"
 
         // Jenkins Credentials IDs
-        DOCKERHUB_CRED_ID   = 'ruangkita'
-        ENV_FILE_CRED_ID    = 'ruangkita-env'
+        DOCKERHUB_CRED_ID = 'ruangkita'
+        ENV_FILE_CRED_ID  = 'ruangkita-env'
 
         // Docker Compose Contract (sesuai dengan Container Engineer)
-        COMPOSE_FILE        = 'docker-compose.yml'
-        APP_SERVICE         = 'app'
-        APP_PORT            = '8080'
+        // Catatan: gunakan port selain 8080 (misal 8000) agar tidak bentrok dengan Jenkins
+        COMPOSE_FILE      = 'docker-compose.yml'
+        APP_SERVICE       = 'app'
+        APP_PORT          = '8000'
 
-        // Smoke Test Configuration (Jenkins di dalam Docker -> host.docker.internal)
-        APP_HEALTH_URL      = "http://host.docker.internal:${APP_PORT}/health"
-        FALLBACK_HEALTH_URL = "http://localhost:${APP_PORT}/health"
-        SMOKE_MAX_RETRIES   = '15'
-        SMOKE_RETRY_DELAY   = '3'
-
-        // File penanda tag sehat terakhir (fallback bila container sedang mati)
-        LAST_GOOD_TAG_FILE  = '/tmp/ruangkita_last_good_tag'
+        // Smoke Test Configuration (Jenkins berjalan di Windows Host)
+        APP_HEALTH_URL    = "http://localhost:${APP_PORT}/health"
+        SMOKE_MAX_RETRIES = '15'
+        SMOKE_RETRY_DELAY = '3'
     }
 
     options {
@@ -40,29 +37,33 @@ pipeline {
                     env.PREVIOUS_TAG   = ''
                 }
                 checkout scm
-                sh '''
-                    echo "=== [Stage 1: Checkout] ==="
-                    echo "Branch : ${GIT_BRANCH:-main}"
-                    echo "Commit : $(git rev-parse --short HEAD)"
-                    echo "Message: $(git log -1 --pretty=%s)"
+                powershell '''
+                    Write-Host "=== [Stage 1: Checkout] ==="
+                    $commit  = (git rev-parse --short HEAD)
+                    $message = (git log -1 --pretty=%s)
+                    Write-Host "Branch  : $env:GIT_BRANCH"
+                    Write-Host "Commit  : $commit"
+                    Write-Host "Message : $message"
                 '''
             }
         }
 
         stage('2. Test') {
             steps {
-                sh '''
-                    echo "=== [Stage 2: Test (Quality Gate)] ==="
-                    docker build --target test -t "${IMAGE_NAME}:test-${IMAGE_TAG}" .
+                powershell '''
+                    Write-Host "=== [Stage 2: Test (Quality Gate)] ==="
+                    docker build --target test -t "$($env:IMAGE_NAME):test-$($env:IMAGE_TAG)" .
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                 '''
             }
         }
 
         stage('3. Build Image') {
             steps {
-                sh '''
-                    echo "=== [Stage 3: Build Image] ==="
-                    docker build -t "${IMAGE_NAME}:${IMAGE_TAG}" .
+                powershell '''
+                    Write-Host "=== [Stage 3: Build Image] ==="
+                    docker build -t "$($env:IMAGE_NAME):$($env:IMAGE_TAG)" .
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                 '''
             }
         }
@@ -74,11 +75,15 @@ pipeline {
                     usernameVariable: 'DOCKER_USER',
                     passwordVariable: 'DOCKER_PASS'
                 )]) {
-                    sh '''
-                        echo "=== [Stage 4: Push Image to Docker Hub] ==="
-                        echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
-                        docker push "${IMAGE_NAME}:${IMAGE_TAG}"
-                        echo "Pushed ${IMAGE_NAME}:${IMAGE_TAG} (tag 'latest' akan diperbarui setelah Smoke Test lulus)."
+                    powershell '''
+                        Write-Host "=== [Stage 4: Push Image to Docker Hub] ==="
+                        $env:DOCKER_PASS | docker login -u $env:DOCKER_USER --password-stdin
+                        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+                        docker push "$($env:IMAGE_NAME):$($env:IMAGE_TAG)"
+                        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+                        Write-Host "Pushed $($env:IMAGE_NAME):$($env:IMAGE_TAG) (tag 'latest' akan diperbarui setelah Smoke Test lulus)."
                     '''
                 }
             }
@@ -89,31 +94,32 @@ pipeline {
                 withCredentials([file(credentialsId: "${ENV_FILE_CRED_ID}", variable: 'SECRET_ENV_FILE')]) {
                     script {
                         // Salin Secret File .env dari Jenkins Credentials ke workspace (tidak di-commit)
-                        sh 'cp "$SECRET_ENV_FILE" .env && chmod 600 .env'
+                        powershell '''
+                            Copy-Item -Path $env:SECRET_ENV_FILE -Destination ".env" -Force
+                        '''
 
                         // Catat tag image yang sedang berjalan sebelum deploy (Tantangan Khusus K10)
-                        def detectedTag = sh(
+                        def detectedTag = powershell(
                             script: '''
-                                PREV_TAG=""
-                                CONTAINER_ID=$(docker compose -f "$COMPOSE_FILE" ps -q "$APP_SERVICE" 2>/dev/null || true)
+                                $prevTag = ""
+                                $tagFile = Join-Path $env:TEMP "ruangkita_last_good_tag.txt"
 
-                                if [ -n "$CONTAINER_ID" ]; then
-                                    RUNNING_IMAGE=$(docker inspect --format='{{.Config.Image}}' "$CONTAINER_ID" 2>/dev/null || true)
-                                    case "$RUNNING_IMAGE" in
-                                        *:*)
-                                            PREV_TAG="${RUNNING_IMAGE##*:}"
-                                            ;;
-                                    esac
-                                fi
+                                $containerId = (docker compose -f $env:COMPOSE_FILE ps -q $env:APP_SERVICE 2>$null | Out-String).Trim()
+                                if ($containerId) {
+                                    $runningImage = (docker inspect --format="{{.Config.Image}}" $containerId 2>$null | Out-String).Trim()
+                                    if ($runningImage -match ':([^:]+)$') {
+                                        $prevTag = $Matches[1]
+                                    }
+                                }
 
                                 # Fallback ke file penanda bila container belum ada atau tag masih 'latest'
-                                if [ -z "$PREV_TAG" ] || [ "$PREV_TAG" = "latest" ]; then
-                                    if [ -f "$LAST_GOOD_TAG_FILE" ]; then
-                                        PREV_TAG=$(cat "$LAST_GOOD_TAG_FILE" | tr -d '[:space:]')
-                                    fi
-                                fi
+                                if ([string]::IsNullOrWhiteSpace($prevTag) -or $prevTag -eq "latest") {
+                                    if (Test-Path $tagFile) {
+                                        $prevTag = (Get-Content -Path $tagFile -Raw).Trim()
+                                    }
+                                }
 
-                                echo "$PREV_TAG"
+                                Write-Output $prevTag
                             ''',
                             returnStdout: true
                         ).trim()
@@ -129,11 +135,15 @@ pipeline {
                         }
                         echo "Deploying new image tag       : ${env.IMAGE_TAG}"
 
-                        sh '''
-                            export IMAGE_TAG="${IMAGE_TAG}"
-                            docker compose -f "$COMPOSE_FILE" pull "$APP_SERVICE"
-                            docker compose -f "$COMPOSE_FILE" up -d
-                            docker compose -f "$COMPOSE_FILE" ps
+                        powershell '''
+                            $env:IMAGE_TAG = $env:BUILD_NUMBER
+                            docker compose -f $env:COMPOSE_FILE pull $env:APP_SERVICE
+                            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+                            docker compose -f $env:COMPOSE_FILE up -d
+                            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+                            docker compose -f $env:COMPOSE_FILE ps
                         '''
                     }
                 }
@@ -142,39 +152,54 @@ pipeline {
 
         stage('6. Smoke Test') {
             steps {
-                sh '''
-                    echo "=== [Stage 6: Smoke Test (/health)] ==="
-                    SUCCESS=0
-                    ACTIVE_URL=""
+                powershell '''
+                    Write-Host "=== [Stage 6: Smoke Test (/health)] ==="
+                    $maxRetries = [int]$env:SMOKE_MAX_RETRIES
+                    $retryDelay = [int]$env:SMOKE_RETRY_DELAY
+                    $success    = $false
+                    $lastStatus = "000"
+                    $lastBody   = ""
 
-                    for i in $(seq 1 "$SMOKE_MAX_RETRIES"); do
-                        for URL in "$APP_HEALTH_URL" "$FALLBACK_HEALTH_URL"; do
-                            HTTP_CODE=$(curl -s -o /tmp/ruangkita_health_resp.txt -w "%{http_code}" --max-time 5 "$URL" || echo "000")
-                            if [ "$HTTP_CODE" = "200" ]; then
-                                SUCCESS=1
-                                ACTIVE_URL="$URL"
-                                break 2
-                            fi
-                        done
-                        echo "Attempt $i/$SMOKE_MAX_RETRIES: /health returned HTTP ${HTTP_CODE}. Retrying in ${SMOKE_RETRY_DELAY}s..."
-                        sleep "$SMOKE_RETRY_DELAY"
-                    done
+                    for ($i = 1; $i -le $maxRetries; $i++) {
+                        try {
+                            $resp = Invoke-WebRequest -Uri $env:APP_HEALTH_URL -UseBasicParsing -TimeoutSec 5
+                            $lastStatus = [string]$resp.StatusCode
+                            $lastBody   = $resp.Content
+                            if ($resp.StatusCode -eq 200) {
+                                $success = $true
+                                break
+                            }
+                        } catch {
+                            if ($_.Exception.Response) {
+                                $lastStatus = [string]([int]$_.Exception.Response.StatusCode)
+                                try {
+                                    $reader   = New-Object System.IO.StreamReader($_.Exception.Response.GetResponseStream())
+                                    $lastBody = $reader.ReadToEnd()
+                                } catch {
+                                    $lastBody = $_.Exception.Message
+                                }
+                            } else {
+                                $lastStatus = "000"
+                                $lastBody   = $_.Exception.Message
+                            }
+                        }
 
-                    if [ "$SUCCESS" -ne 1 ]; then
-                        echo "ERROR: Smoke Test FAILED! /health did not return HTTP 200."
-                        echo "Last response body:"
-                        cat /tmp/ruangkita_health_resp.txt 2>/dev/null || true
-                        echo ""
+                        Write-Host "Attempt $i/$maxRetries : /health returned HTTP $lastStatus. Retrying in ${retryDelay}s..."
+                        Start-Sleep -Seconds $retryDelay
+                    }
+
+                    if (-not $success) {
+                        Write-Host "ERROR: Smoke Test FAILED! /health did not return HTTP 200 (last HTTP: $lastStatus)."
+                        Write-Host "Last response: $lastBody"
                         exit 1
-                    fi
+                    }
 
-                    echo "Smoke Test PASSED via ${ACTIVE_URL} (HTTP 200)."
-                    echo "Health response:"
-                    cat /tmp/ruangkita_health_resp.txt
-                    echo ""
+                    Write-Host "Smoke Test PASSED via $($env:APP_HEALTH_URL) (HTTP 200)."
+                    Write-Host "Health response: $lastBody"
 
                     # Simpan tag sehat terakhir untuk referensi rollback berikutnya
-                    echo "${IMAGE_TAG}" > "$LAST_GOOD_TAG_FILE"
+                    $tagFile = Join-Path $env:TEMP "ruangkita_last_good_tag.txt"
+                    Set-Content -Path $tagFile -Value $env:IMAGE_TAG -NoNewline
                 '''
 
                 // Perbarui tag 'latest' di Docker Hub hanya setelah Smoke Test lulus
@@ -183,12 +208,18 @@ pipeline {
                     usernameVariable: 'DOCKER_USER',
                     passwordVariable: 'DOCKER_PASS'
                 )]) {
-                    sh '''
-                        echo "=== [Promote Tag: latest] ==="
-                        echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
-                        docker tag "${IMAGE_NAME}:${IMAGE_TAG}" "${IMAGE_NAME}:latest"
-                        docker push "${IMAGE_NAME}:latest"
-                        echo "Tag ${IMAGE_NAME}:latest berhasil diperbarui ke build #${IMAGE_TAG}."
+                    powershell '''
+                        Write-Host "=== [Promote Tag: latest] ==="
+                        $env:DOCKER_PASS | docker login -u $env:DOCKER_USER --password-stdin
+                        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+                        docker tag "$($env:IMAGE_NAME):$($env:IMAGE_TAG)" "$($env:IMAGE_NAME):latest"
+                        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+                        docker push "$($env:IMAGE_NAME):latest"
+                        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+                        Write-Host "Tag $($env:IMAGE_NAME):latest berhasil diperbarui ke build #$($env:IMAGE_TAG)."
                     '''
                 }
             }
@@ -197,12 +228,12 @@ pipeline {
 
     post {
         success {
-            sh '''
-                echo "======================================================"
-                echo "PIPELINE SUCCESS - RuangKita Build #${IMAGE_TAG}"
-                echo "Active Image : ${IMAGE_NAME}:${IMAGE_TAG} (also tagged latest)"
-                echo "======================================================"
-                docker compose -f "$COMPOSE_FILE" ps
+            powershell '''
+                Write-Host "======================================================"
+                Write-Host "PIPELINE SUCCESS - RuangKita Build #$($env:IMAGE_TAG)"
+                Write-Host "Active Image : $($env:IMAGE_NAME):$($env:IMAGE_TAG) (also tagged latest)"
+                Write-Host "======================================================"
+                docker compose -f $env:COMPOSE_FILE ps
             '''
         }
 
@@ -217,50 +248,65 @@ pipeline {
                     if (env.PREVIOUS_TAG && env.PREVIOUS_TAG != env.IMAGE_TAG) {
                         echo ">>> [K10 AUTO-ROLLBACK] Rolling back from tag '${env.IMAGE_TAG}' to previous healthy tag '${env.PREVIOUS_TAG}'..."
 
-                        sh '''
-                            export IMAGE_TAG="${PREVIOUS_TAG}"
-                            docker compose -f "$COMPOSE_FILE" pull "$APP_SERVICE"
-                            docker compose -f "$COMPOSE_FILE" up -d
+                        powershell '''
+                            $env:IMAGE_TAG = $env:PREVIOUS_TAG
+                            docker compose -f $env:COMPOSE_FILE pull $env:APP_SERVICE
+                            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-                            echo ">>> [K10 AUTO-ROLLBACK] Verifying /health after rollback..."
-                            ROLLBACK_OK=0
-                            ACTIVE_URL=""
+                            docker compose -f $env:COMPOSE_FILE up -d
+                            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-                            for i in $(seq 1 "$SMOKE_MAX_RETRIES"); do
-                                for URL in "$APP_HEALTH_URL" "$FALLBACK_HEALTH_URL"; do
-                                    HTTP_CODE=$(curl -s -o /tmp/ruangkita_rollback_health.txt -w "%{http_code}" --max-time 5 "$URL" || echo "000")
-                                    if [ "$HTTP_CODE" = "200" ]; then
-                                        ROLLBACK_OK=1
-                                        ACTIVE_URL="$URL"
-                                        break 2
-                                    fi
-                                done
-                                echo "Rollback verify $i/$SMOKE_MAX_RETRIES: HTTP ${HTTP_CODE}. Retrying in ${SMOKE_RETRY_DELAY}s..."
-                                sleep "$SMOKE_RETRY_DELAY"
-                            done
+                            Write-Host ">>> [K10 AUTO-ROLLBACK] Verifying /health after rollback..."
+                            $maxRetries = [int]$env:SMOKE_MAX_RETRIES
+                            $retryDelay = [int]$env:SMOKE_RETRY_DELAY
+                            $rollbackOk = $false
+                            $lastStatus = "000"
+                            $lastBody   = ""
 
-                            echo "------------------------------------------------------"
-                            echo "ROLLBACK REPORT (Untuk Bukti Laporan K10)"
-                            echo "Failed Tag      : ${IMAGE_NAME}:${BUILD_NUMBER}"
-                            echo "Rolled Back Tag : ${IMAGE_NAME}:${PREVIOUS_TAG}"
-                            CONTAINER_ID=$(docker compose -f "$COMPOSE_FILE" ps -q "$APP_SERVICE" 2>/dev/null || true)
-                            if [ -n "$CONTAINER_ID" ]; then
-                                echo "Running Image   : $(docker inspect --format='{{.Config.Image}}' "$CONTAINER_ID")"
-                            fi
-                            echo "------------------------------------------------------"
-                            docker compose -f "$COMPOSE_FILE" ps
-                            echo "------------------------------------------------------"
-                            echo "Output /health setelah rollback:"
-                            cat /tmp/ruangkita_rollback_health.txt 2>/dev/null || true
-                            echo ""
+                            for ($i = 1; $i -le $maxRetries; $i++) {
+                                try {
+                                    $resp = Invoke-WebRequest -Uri $env:APP_HEALTH_URL -UseBasicParsing -TimeoutSec 5
+                                    $lastStatus = [string]$resp.StatusCode
+                                    $lastBody   = $resp.Content
+                                    if ($resp.StatusCode -eq 200) {
+                                        $rollbackOk = $true
+                                        break
+                                    }
+                                } catch {
+                                    if ($_.Exception.Response) {
+                                        $lastStatus = [string]([int]$_.Exception.Response.StatusCode)
+                                    } else {
+                                        $lastStatus = "000"
+                                    }
+                                    $lastBody = $_.Exception.Message
+                                }
 
-                            if [ "$ROLLBACK_OK" -ne 1 ]; then
-                                echo "CRITICAL: Rollback completed but /health is still not HTTP 200!"
+                                Write-Host "Rollback verify $i/$maxRetries : HTTP $lastStatus. Retrying in ${retryDelay}s..."
+                                Start-Sleep -Seconds $retryDelay
+                            }
+
+                            Write-Host "------------------------------------------------------"
+                            Write-Host "ROLLBACK REPORT (Untuk Bukti Laporan K10)"
+                            Write-Host "Failed Tag      : $($env:IMAGE_NAME):$($env:BUILD_NUMBER)"
+                            Write-Host "Rolled Back Tag : $($env:IMAGE_NAME):$($env:PREVIOUS_TAG)"
+                            $containerId = (docker compose -f $env:COMPOSE_FILE ps -q $env:APP_SERVICE 2>$null | Out-String).Trim()
+                            if ($containerId) {
+                                $runningImage = (docker inspect --format="{{.Config.Image}}" $containerId 2>$null | Out-String).Trim()
+                                Write-Host "Running Image   : $runningImage"
+                            }
+                            Write-Host "------------------------------------------------------"
+                            docker compose -f $env:COMPOSE_FILE ps
+                            Write-Host "------------------------------------------------------"
+                            Write-Host "Output /health setelah rollback:"
+                            Write-Host $lastBody
+
+                            if (-not $rollbackOk) {
+                                Write-Host "CRITICAL: Rollback completed but /health is still not HTTP 200 (HTTP $lastStatus)!"
                                 exit 1
-                            fi
+                            }
 
-                            echo ">>> [K10 AUTO-ROLLBACK] SUCCESS! Aplikasi kembali sehat (HTTP 200 via ${ACTIVE_URL}) pada tag ${PREVIOUS_TAG}."
-                            echo ">>> Catatan: Build tetap ditandai FAILED (merah) sesuai spesifikasi K10."
+                            Write-Host ">>> [K10 AUTO-ROLLBACK] SUCCESS! Aplikasi kembali sehat (HTTP 200) pada tag $($env:PREVIOUS_TAG)."
+                            Write-Host ">>> Catatan: Build tetap ditandai FAILED (merah) sesuai spesifikasi K10."
                         '''
                     } else {
                         echo ">>> [K10 AUTO-ROLLBACK] Dilewati: belum ada PREVIOUS_TAG (rilis pertama atau tag sama dengan build saat ini)."
@@ -272,11 +318,12 @@ pipeline {
         }
 
         always {
-            sh '''
+            powershell '''
                 # Bersihkan file sensitif & image test sementara
-                rm -f .env /tmp/ruangkita_health_resp.txt /tmp/ruangkita_rollback_health.txt
-                docker rmi "${IMAGE_NAME}:test-${IMAGE_TAG}" 2>/dev/null || true
-                docker logout 2>/dev/null || true
+                Remove-Item -Path ".env" -Force -ErrorAction SilentlyContinue
+                docker rmi "$($env:IMAGE_NAME):test-$($env:IMAGE_TAG)" 2>$null
+                docker logout 2>$null
+                exit 0
             '''
         }
     }
