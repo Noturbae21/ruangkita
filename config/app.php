@@ -123,4 +123,18 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | RuangKita Operational & DevOps Flags
+    |--------------------------------------------------------------------------
+    |
+    | force_unhealthy: K10 smoke-test rollback simulation flag (/health -> 503).
+    | admin_token: Fallback static admin token for Admin portal authentication.
+    |
+    */
+
+    'force_unhealthy' => (bool) filter_var(env('FORCE_UNHEALTHY', false), FILTER_VALIDATE_BOOLEAN),
+
+    'admin_token' => env('ADMIN_TOKEN', 'admin123'),
+
 ];

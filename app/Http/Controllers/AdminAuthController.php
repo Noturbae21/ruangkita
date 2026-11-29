@@ -34,7 +34,7 @@ class AdminAuthController extends Controller
 
         $email = trim((string) $request->input('email'));
         $password = (string) $request->input('password');
-        $configuredToken = env('ADMIN_TOKEN', 'admin123');
+        $configuredToken = (string) config('app.admin_token', 'admin123');
 
         $user = User::where('email', $email)->first();
 
