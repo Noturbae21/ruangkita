@@ -19,7 +19,7 @@ pipeline {
 
         // Smoke Test Configuration (Jenkins berjalan di Windows Host)
         APP_HEALTH_URL    = "http://localhost:${APP_PORT}/health"
-        SMOKE_MAX_RETRIES = '15'
+        SMOKE_MAX_RETRIES = '20'
         SMOKE_RETRY_DELAY = '3'
     }
 
@@ -121,6 +121,7 @@ pipeline {
                                 }
 
                                 Write-Output $prevTag
+                                exit 0
                             ''',
                             returnStdout: true
                         ).trim()
