@@ -15,7 +15,7 @@ class HealthController extends Controller
      */
     public function __invoke(): JsonResponse
     {
-        $forceUnhealthy = filter_var(env('FORCE_UNHEALTHY', false), FILTER_VALIDATE_BOOLEAN);
+        $forceUnhealthy = filter_var(config('app.force_unhealthy', false), FILTER_VALIDATE_BOOLEAN);
 
         if ($forceUnhealthy) {
             return response()->json([

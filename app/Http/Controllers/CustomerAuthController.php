@@ -90,7 +90,7 @@ class CustomerAuthController extends Controller
 
         $email = strtolower(trim((string) $request->input('email')));
         $password = (string) $request->input('password');
-        $configuredAdminToken = env('ADMIN_TOKEN', 'admin123');
+        $configuredAdminToken = (string) config('app.admin_token', 'admin123');
 
         $user = User::where('email', $email)->first();
 
