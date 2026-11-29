@@ -319,9 +319,9 @@ pipeline {
             }
         }
 
-        always {
+        cleanup {
             powershell '''
-                # Bersihkan file sensitif & image test sementara
+                # Bersihkan file sensitif & image test sementara (dijalankan PALING AKHIR setelah success/failure)
                 Remove-Item -Path ".env" -Force -ErrorAction SilentlyContinue
                 docker rmi "$($env:IMAGE_NAME):test-$($env:IMAGE_TAG)" 2>$null
                 docker logout 2>$null
