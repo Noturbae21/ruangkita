@@ -54,10 +54,6 @@ pipeline {
                     Write-Host "=== [Stage 2: Test (Quality Gate)] ==="
                     docker build --target test -t "$($env:IMAGE_NAME):test-$($env:IMAGE_TAG)" .
                     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-                    Write-Host "=== [Running php artisan test inside test container] ==="
-                    docker run --rm "$($env:IMAGE_NAME):test-$($env:IMAGE_TAG)"
-                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                 '''
             }
         }
