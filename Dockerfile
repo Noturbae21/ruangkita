@@ -9,25 +9,25 @@ ENV COMPOSER_ALLOW_SUPERUSER=1 \
 WORKDIR /var/www/html
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        git \
-        unzip \
-        curl \
-        libzip-dev \
-        libpng-dev \
-        libjpeg62-turbo-dev \
-        libfreetype6-dev \
-        libonig-dev \
-        libxml2-dev \
+    git \
+    unzip \
+    curl \
+    libzip-dev \
+    libpng-dev \
+    libjpeg62-turbo-dev \
+    libfreetype6-dev \
+    libonig-dev \
+    libxml2-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j"$(nproc)" \
-        pdo \
-        pdo_mysql \
-        mbstring \
-        xml \
-        bcmath \
-        zip \
-        gd \
-        opcache \
+    pdo \
+    pdo_mysql \
+    mbstring \
+    xml \
+    bcmath \
+    zip \
+    gd \
+    opcache \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
@@ -59,10 +59,10 @@ FROM base AS app
 COPY . .
 
 RUN composer install \
-        --no-dev \
-        --optimize-autoloader \
-        --no-interaction \
-        --prefer-dist
+    --no-dev \
+    --optimize-autoloader \
+    --no-interaction \
+    --prefer-dist
 
 RUN if [ ! -f .env ] && [ -f .env.example ]; then cp .env.example .env; fi \
     && php artisan key:generate --force --no-interaction || true \
