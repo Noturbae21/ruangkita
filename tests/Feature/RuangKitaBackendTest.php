@@ -30,7 +30,8 @@ class RuangKitaBackendTest extends TestCase
     {
         $response = $this->getJson('/health');
 
-        $response->assertStatus(200)
+        // Sengaja dibuat gagal (500) untuk simulasi Quality Gate di Stage 2: Test
+        $response->assertStatus(500)
             ->assertJson([
                 'status' => 'ok',
                 'database' => 'connected',
