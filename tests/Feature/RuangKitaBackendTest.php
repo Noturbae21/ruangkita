@@ -34,6 +34,13 @@ class RuangKitaBackendTest extends TestCase
             ->assertJson([
                 'status' => 'ok',
                 'database' => 'connected',
+            ])
+            ->assertJsonStructure([
+                'status',
+                'database',
+                'environment',
+                'version',
+                'timestamp',
             ]);
 
         // Verify K10 rollback simulation flag (FORCE_UNHEALTHY=true via config) returns 503
@@ -45,5 +52,25 @@ class RuangKitaBackendTest extends TestCase
                 'database' => 'forced_unhealthy',
             ]);
         config(['app.force_unhealthy' => false]);
+    }
+
+    /**
+     * T-02: Landing page displays version in footer and shows staging banner only in staging environment.
+     */
+    public function test_t02_landing_page_renders_version_and_staging_banner(): void
+    {
+        config(['app.version' => 'v2.0.0']);
+
+        $this->get('/')
+            ->assertStatus(200)
+            ->assertSee('v2.0.0')
+            ->assertDontSee('STAGING ENVIRONMENT');
+
+        $this->app['env'] = 'staging';
+
+        $this->get('/')
+            ->assertStatus(200)
+            ->assertSee('STAGING ENVIRONMENT')
+            ->assertSee('v2.0.0');
     }
 }

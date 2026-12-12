@@ -74,6 +74,12 @@
     <!-- Top Ambient Gradient Bar -->
     <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-violet-600 to-emerald-500"></div>
 
+    @if (app()->environment('staging'))
+    <div class="bg-amber-500 text-slate-950 text-xs font-extrabold text-center py-2 px-4 tracking-wide">
+        STAGING ENVIRONMENT (Branch develop) — Pratinjau Fitur Sebelum Rilis ke Production • {{ config('app.version', 'v2.0.0') }}
+    </div>
+    @endif
+
     <!-- Header / Navbar (Portal Pemesan Multi-Halaman — Opsi A: 1 Baris Simetris) -->
     <header class="sticky top-0 z-30 glass-panel border-b border-slate-200/80 shadow-xs">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 grid grid-cols-2 md:grid-cols-12 items-center gap-4">
@@ -176,6 +182,11 @@
                 <span class="font-bold text-slate-800">RuangKita Coworking Space</span>
                 <span>•</span>
                 <span>Sistem Pemesanan Ruang Rapat</span>
+                <span>•</span>
+                <span class="font-mono-code font-semibold text-indigo-600">{{ config('app.version', 'v2.0.0') }}</span>
+                @if (app()->environment('staging'))
+                    <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold uppercase text-[10px]">Staging</span>
+                @endif
             </div>
             <div class="text-slate-400">
                 Jam Operasional: 08.00 – 21.00 WIB

@@ -33,6 +33,8 @@ class HealthController extends Controller
             return response()->json([
                 'status' => 'ok',
                 'database' => 'connected',
+                'environment' => config('app.env'),
+                'version' => config('app.version', 'v2.0.0'),
                 'timestamp' => Clock::nowWib()->toIso8601String(),
             ], 200);
         } catch (Throwable $e) {

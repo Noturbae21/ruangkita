@@ -150,7 +150,7 @@
     <!-- Footer -->
     <footer class="bg-white border-t border-slate-200/80 mt-12">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-            <span class="font-bold text-slate-800">RuangKita Coworking Space • Panel Administrasi</span>
+            <span class="font-bold text-slate-800">RuangKita Coworking Space • Panel Administrasi • {{ config('app.version', 'v2.0.0') }}</span>
             <span>Login: {{ $adminName }} ({{ $adminEmail }})</span>
         </div>
     </footer>

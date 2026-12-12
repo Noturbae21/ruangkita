@@ -33,6 +33,12 @@
     <!-- Top Gradient Accent -->
     <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-violet-600 to-emerald-500"></div>
 
+    @if (app()->environment('staging'))
+    <div class="bg-amber-500 text-slate-950 text-xs font-extrabold text-center py-2 px-4 tracking-wide">
+        STAGING ENVIRONMENT (Branch develop) — Pratinjau Fitur Sebelum Rilis ke Production • {{ config('app.version', 'v2.0.0') }}
+    </div>
+    @endif
+
     <!-- Navbar Landing Page -->
     <header class="sticky top-0 z-30 glass-panel border-b border-slate-200/80 shadow-2xs">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between gap-4">
@@ -375,6 +381,11 @@
                 <span class="font-extrabold text-slate-900">RuangKita Coworking Space</span>
                 <span>•</span>
                 <span>Sistem Pemesanan Ruang Rapat</span>
+                <span>•</span>
+                <span class="font-mono-code font-semibold text-indigo-600">{{ config('app.version', 'v2.0.0') }}</span>
+                @if (app()->environment('staging'))
+                    <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold uppercase text-[10px]">Staging</span>
+                @endif
             </div>
             <div class="flex flex-wrap items-center gap-4">
                 <a href="{{ route('booking.portal') }}" class="font-bold text-indigo-600 hover:underline">Halaman Sewa Ruang</a>

@@ -1,0 +1,75 @@
+# Reference GitHub Actions workflow for Azure App Service Staging (web-k10-ruangkita-staging)
+# Tantangan Khusus K10 RuangKita: Branch `develop` -> web-k10-ruangkita-staging
+# Cara pakai:
+# 1. Hubungkan Deployment Center di web-k10-ruangkita-staging ke repo GitHub branch `develop`
+#    agar Azure otomatis membuat secret/OIDC dan file `.github/workflows/develop_web-k10-ruangkita-staging.yml`.
+# 2. Sesuaikan workflow hasil Azure dengan struktur di bawah agar build PHP 8.3 & deploy zip berjalan cepat.
+
+name: Build and deploy PHP app to Azure Web App - web-k10-ruangkita-staging
+
+on:
+  push:
+    branches:
+      - develop
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, xml, bcmath, zip, pdo_mysql, pdo_sqlite
+          coverage: none
+
+      - name: Install production dependencies
+        run: composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
+
+      - name: Run automated feature tests (SQLite)
+        run: |
+          composer install --prefer-dist --no-interaction
+          cp .env.example .env
+          php artisan key:generate --force
+          php artisan test
+          rm -f .env
+          composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
+
+      - name: Create deployment package (exclude dev/git files)
+        run: |
+          zip -r release.zip . \
+            -x ".git/*" ".github/*" "node_modules/*" "tests/*" ".env" "*.log" "storage/logs/*"
+
+      - name: Upload artifact for deployment job
+        uses: actions/upload-artifact@v4
+        with:
+          name: php-app-staging
+          path: release.zip
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    environment:
+      name: 'Staging'
+      url: ${{ steps.deploy-to-webapp.outputs.webapp-url }}
+
+    steps:
+      - name: Download artifact from build job
+        uses: actions/download-artifact@v4
+        with:
+          name: php-app-staging
+
+      - name: Deploy to Azure Web App (Staging)
+        id: deploy-to-webapp
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: 'web-k10-ruangkita-staging'
+          slot-name: 'Production'
+          package: release.zip
+          # Ganti sesuai secret yang dibuat oleh Azure Deployment Center:
+          publish-profile: ${{ secrets.AZUREAPPSERVICE_PUBLISHPROFILE_STAGING }}

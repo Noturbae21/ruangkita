@@ -201,9 +201,44 @@ Apabila tahap **Smoke Test** gagal (misalnya disimulasikan dengan `FORCE_UNHEALT
 
 ## Pembagian Peran Tim
 
-| Anggota | Peran | Tanggung Jawab |
-| :--- | :--- | :--- |
-| **Davis** | Tech Lead / Backend | Struktur project, endpoint API, validasi aturan bisnis, migrasi & seeder |
-| **Fauzi** | DevOps Engineer | Jenkins, webhook Ngrok, credentials, `Jenkinsfile`, logika rollback |
-| **Fakhri** | Container Engineer | `Dockerfile` multi-stage, `compose.yaml`, `.env.example`, healthcheck |
-| **Rusydan** | QA Engineer & Tech Writer | Test otomatis (`T-01`–`T-14`), skenario gagal-pulih, `README.md`, diagram, laporan PDF |
+| Anggota | Peran (Tugas Besar 1) | Peran (Tugas Besar 2 — Azure) | Tanggung Jawab Utama TB2 |
+| :--- | :--- | :--- | :--- |
+| **Davis** | Tech Lead / Backend | *(Isi peran TB2)* | *(Cloud Lead / IaaS / PaaS / Challenge & Tech Writer)* |
+| **Fauzi** | DevOps Engineer | *(Isi peran TB2)* | *(Cloud Lead / IaaS / PaaS / Challenge & Tech Writer)* |
+| **Fakhri** | Container Engineer | *(Isi peran TB2)* | *(Cloud Lead / IaaS / PaaS / Challenge & Tech Writer)* |
+| **Rusydan** | QA Engineer & Tech Writer | *(Isi peran TB2)* | *(Cloud Lead / IaaS / PaaS / Challenge & Tech Writer)* |
+
+---
+
+## Deployment Microsoft Azure (Tugas Besar 2 — Studi Kasus K10)
+
+Aplikasi **RuangKita** dideploy ke Microsoft Azure melalui dua jalur sekaligus (**IaaS** dan **PaaS**) serta tantangan khusus **K10 (Dua Web App: Staging & Production)**. Panduan teknis lengkap tersedia di [docs/TUGAS_BESAR_2_AZURE_GUIDE.md](docs/TUGAS_BESAR_2_AZURE_GUIDE.md).
+
+### Cek Kesiapan Azure for Students
+
+> Lengkapi tabel berikut dengan hasil pengecekan akun Azure for Students kelompok sebelum mulai membuat resource:
+
+| Item | Hasil Pengecekan |
+| :--- | :--- |
+| **Pemilik Langganan (Cloud Lead)** | *(Isi nama anggota & email kampus)* |
+| **Sisa Kredit Azure for Students** | *(Misal: \$100.00 — cek di Subscriptions → Overview)* |
+| **Daftar Region yang Diizinkan** | *(Salin dari Policy → Assignments → Allowed resource deployment regions)* |
+| **Region Terpilih** | *(Misal: `southeastasia` / `australiaeast` — mendukung VM, App Service, dan Flexible Server)* |
+| **Ukuran VM Terpilih** | *(Misal: `Standard_B2ats_v2` / `Standard_B1s` + swap 2 GB / `Standard_B2s`)* |
+| **Resource Group & Tags** | `rg-k10-ruangkita` (`kelompok=K10`, `matakuliah=komputasi-awan`) |
+
+### Ringkasan Alamat Akses Azure
+
+| Jalur | Resource Azure | Branch / Image | URL Akses |
+| :--- | :--- | :--- | :--- |
+| **A — IaaS** | `vm-k10-ruangkita` (Ubuntu + Docker Compose) | `syaidan/ruangkita:latest` | `http://<IP_PUBLIK_VM>` |
+| **B — PaaS (Production)** | `web-k10-ruangkita` + `db-k10-ruangkita` | Branch `main` | `https://web-k10-ruangkita.azurewebsites.net` |
+| **C — Tantangan K10 (Staging)** | `web-k10-ruangkita-staging` (Plan `asp-k10-ruangkita`) | Branch `develop` | `https://web-k10-ruangkita-staging.azurewebsites.net` |
+
+### File Konfigurasi Azure di Repositori
+
+* `compose.azure.yml` & `.env.azure-vm.example` — Konfigurasi Docker Compose IaaS (port 80, image Docker Hub, database internal tanpa port publik, optimasi RAM 1 GB).
+* `azure/vm-setup.sh` — Skrip otomatis pembuatan swap 2 GB dan instalasi Docker Engine + Compose di Ubuntu VM.
+* `azure/nginx/default` & `azure/startup.sh` — Konfigurasi Nginx kustom (`root /home/site/wwwroot/public`) dan startup command untuk Laravel di Azure App Service Linux.
+* `azure/workflows/` — Template referensi workflow GitHub Actions untuk `web-k10-ruangkita` (`main`) dan `web-k10-ruangkita-staging` (`develop`).
+* `docs/TUGAS_BESAR_2_AZURE_GUIDE.md` — Runbook lengkap setup Portal/CLI, skenario uji persistensi & staging, tabel perbandingan IaaS vs PaaS, dan checklist laporan PDF.
