@@ -19,7 +19,7 @@ class BookingService
     public const MIN_DURATION_MINUTES = 60;
     public const MAX_DURATION_MINUTES = 480;
     public const FREE_CANCEL_SECONDS = 7200; // 2 hours
-    public const PENALTY_RATE = 0.5;
+    public const PENALTY_RATE = 0.1;
 
     /**
      * Create a new booking enforcing FR-07, FR-08, and BR-01 through BR-07,
