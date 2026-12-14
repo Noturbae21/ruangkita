@@ -48,11 +48,13 @@ pipeline {
             }
         }
 
-        stage('2. Test') {
+   stage('2. Test') {
             steps {
                 powershell '''
                     Write-Host "=== [Stage 2: Test (Quality Gate)] ==="
                     docker build --target test -t "$($env:IMAGE_NAME):test-$($env:IMAGE_TAG)" .
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                    docker run --rm "$($env:IMAGE_NAME):test-$($env:IMAGE_TAG)"
                     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                 '''
             }
