@@ -48,7 +48,7 @@ pipeline {
             }
         }
 
-   stage('2. Test') {
+        stage('2. Test') {
             steps {
                 powershell '''
                     Write-Host "=== [Stage 2: Test (Quality Gate)] ==="
@@ -253,6 +253,7 @@ pipeline {
                         echo ">>> [K10 AUTO-ROLLBACK] Rolling back from tag '${env.IMAGE_TAG}' to previous healthy tag '${env.PREVIOUS_TAG}'..."
 
                         powershell '''
+                            (Get-Content ".env") -replace '^FORCE_UNHEALTHY=.*', 'FORCE_UNHEALTHY=false' | Set-Content ".env"
                             $env:IMAGE_TAG = $env:PREVIOUS_TAG
                             docker compose -f $env:COMPOSE_FILE pull $env:APP_SERVICE
                             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
