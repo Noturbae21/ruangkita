@@ -382,7 +382,7 @@
                 <span>•</span>
                 <span>Sistem Pemesanan Ruang Rapat</span>
                 <span>•</span>
-                <span class="font-mono-code font-semibold text-indigo-600">{{ config('app.version', 'v2.0.0') }}</span>
+                <span class="font-mono-code font-semibold text-indigo-600">{{ config('app.version', 'v2.0.1') }}</span>
                 @if (app()->environment('staging'))
                     <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold uppercase text-[10px]">Staging</span>
                 @endif

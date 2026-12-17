@@ -137,6 +137,6 @@ return [
 
     'admin_token' => env('ADMIN_TOKEN', 'admin123'),
 
-    'version' => env('APP_VERSION', 'v2.0.0'),
+    'version' => env('APP_VERSION', 'v2.0.1'),
 
 ];
