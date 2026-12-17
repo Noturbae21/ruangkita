@@ -25,6 +25,7 @@ Route::patch('/additional-facilities/{id}', [AdditionalFacilityController::class
 Route::delete('/additional-facilities/{id}', [AdditionalFacilityController::class, 'destroy'])->whereNumber('id');
 
 Route::post('/bookings', [BookingController::class, 'store']);
+Route::post('/bookings/preview-promo', [BookingController::class, 'previewPromo']);
 Route::get('/bookings', [BookingController::class, 'index']);
 Route::get('/bookings/{id}', [BookingController::class, 'show'])->whereNumber('id');
 Route::get('/bookings/{id}/qris', [BookingController::class, 'qris'])->whereNumber('id');

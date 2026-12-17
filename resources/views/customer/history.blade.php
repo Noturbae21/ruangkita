@@ -239,6 +239,7 @@
                         <td class="py-3.5 px-4 font-mono-code text-xs">
                             <span class="font-bold text-slate-900 block">${formatRupiah(b.total_price)}</span>
                             ${b.additional_facilities_price > 0 ? `<span class="text-[10px] text-slate-500 block">Ruang: ${formatRupiah(b.room_price)} + Add-on: ${formatRupiah(b.additional_facilities_price)}</span>` : ''}
+                            ${b.promo_code && b.discount_amount > 0 ? `<span class="text-[10px] font-bold text-emerald-700 block">Promo ${b.promo_code}: -${formatRupiah(b.discount_amount)}</span>` : ''}
                             ${paymentBadge}
                         </td>
                         <td class="py-3.5 px-4">

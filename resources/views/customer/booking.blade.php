@@ -598,6 +598,32 @@
                         </div>
                     </div>
 
+                    <!-- Kode Promo / Diskon -->
+                    <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Kode Promo / Diskon</span>
+                            <button type="button" id="bf-promo-clear-btn" onclick="clearPromoCode()" class="hidden text-[11px] font-bold text-rose-600 hover:underline cursor-pointer">Hapus</button>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <input type="text" id="bf-promo-code" placeholder="Contoh: HALFDAY15"
+                                onkeydown="if (event.key === 'Enter') { event.preventDefault(); applyPromoCode(); }"
+                                class="flex-1 min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono-code font-bold uppercase text-slate-900 focus:border-indigo-600 focus:outline-none">
+                            <button type="button" onclick="applyPromoCode()"
+                                class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer shrink-0">
+                                Pakai
+                            </button>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="applyPromoCode('HALFDAY15')" title="Min. 4 jam, Senin-Jumat (Diskon 15%)"
+                                class="px-2 py-0.5 rounded-md bg-white border border-slate-200 hover:border-indigo-400 font-mono-code text-[10px] font-bold text-indigo-700 transition cursor-pointer">HALFDAY15</button>
+                            <button type="button" onclick="applyPromoCode('WORKSHOP25')" title="8 jam, Boardroom/Conference (Diskon 25%)"
+                                class="px-2 py-0.5 rounded-md bg-white border border-slate-200 hover:border-emerald-400 font-mono-code text-[10px] font-bold text-emerald-700 transition cursor-pointer">WORKSHOP25</button>
+                            <button type="button" onclick="applyPromoCode('PAGIPRODUKTIF')" title="Mulai 08:00 WIB, min. 2 jam (Potongan Rp 50rb)"
+                                class="px-2 py-0.5 rounded-md bg-white border border-slate-200 hover:border-amber-400 font-mono-code text-[10px] font-bold text-amber-700 transition cursor-pointer">PAGIPRODUKTIF</button>
+                        </div>
+                        <p id="bf-promo-feedback" class="hidden text-[11px] leading-snug"></p>
+                    </div>
+
                     <!-- Server Price Estimation Box -->
                     <div class="rounded-2xl bg-gradient-to-br from-indigo-50/90 to-slate-50 p-4 border border-indigo-100 space-y-2">
                         <div class="flex items-center justify-between text-xs text-slate-600">
@@ -610,6 +636,10 @@
                                 <span id="bf-addons-price-preview" class="font-bold text-indigo-700 font-mono-code">Rp 0</span>
                             </div>
                             <div id="side-addons-price-breakdown" class="space-y-1 pl-2 border-l-2 border-indigo-200/80 text-[11px] text-slate-600"></div>
+                        </div>
+                        <div id="side-promo-row" class="hidden flex items-center justify-between text-xs text-emerald-700 font-bold">
+                            <span id="bf-promo-label">Diskon Promo:</span>
+                            <span id="bf-discount-preview" class="font-mono-code">- Rp 0</span>
                         </div>
                         <div class="flex items-center justify-between pt-2 border-t border-indigo-200/60">
                             <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-950">Estimasi Total:</span>
@@ -635,6 +665,10 @@
             additionalFacilities: [],
             selectedAddons: {},
             lastAvailabilityData: null,
+            promoCode: '',
+            promoLabel: '',
+            discountAmount: 0,
+            promoError: '',
         };
 
         function timeToMinutes(t) {
@@ -871,7 +905,9 @@
             const roomTotal = room && diffMins > 0 ? Math.max(0, Math.round(hours * room.price_per_hour)) : 0;
             const addonItems = getSelectedAddonsDetailedList(diffMins, participants);
             const addonsTotal = addonItems.reduce((sum, item) => sum + item.subtotal, 0);
-            const grandTotal = roomTotal + addonsTotal;
+            const promoEval = evaluatePromoClientSide(state.promoCode, room, date, start, end, roomTotal, addonsTotal);
+            const discountTotal = promoEval.valid ? promoEval.discountAmount : 0;
+            const grandTotal = Math.max(0, roomTotal + addonsTotal - discountTotal);
 
             const sideRoom = document.getElementById('side-room-name');
             const sidePart = document.getElementById('side-participants');
@@ -972,12 +1008,22 @@
                     </div>
                 `).join('');
 
+                const promoLineHtml = promoEval.valid && discountTotal > 0 ? `
+                    <div class="flex items-center justify-between py-1 border-t border-emerald-200/80 text-emerald-700">
+                        <div>
+                            <span class="font-bold">Diskon Promo (${promoEval.promoCode})</span>
+                            <span class="text-[11px] text-emerald-600 block">${promoEval.label}</span>
+                        </div>
+                        <span class="font-mono-code font-extrabold">- ${formatRupiah(discountTotal)}</span>
+                    </div>
+                ` : '';
+
                 revInvoiceLines.innerHTML = roomLineHtml + (addonLinesHtml || `
                     <div class="flex items-center justify-between py-1 border-t border-indigo-100/80 text-slate-400">
                         <span>Opsi Tambahan (Add-ons)</span>
                         <span class="font-mono-code">Rp 0</span>
                     </div>
-                `);
+                `) + promoLineHtml;
             }
 
             if (revTotalPrice) {
@@ -1921,12 +1967,192 @@
 
             const roomTotal = Math.max(0, Math.round(hours * room.price_per_hour));
             const addonsTotal = Math.max(0, calculateSelectedAddonsTotal(diffMinutes, participants));
-            const total = roomTotal + addonsTotal;
+            const promoEval = evaluatePromoClientSide(state.promoCode, room, dateStr, start, end, roomTotal, addonsTotal);
+            state.discountAmount = promoEval.valid ? promoEval.discountAmount : 0;
+            state.promoLabel = promoEval.valid ? promoEval.label : '';
+            state.promoError = state.promoCode && !promoEval.valid ? promoEval.message : '';
+            syncPromoDisplay();
+
+            const total = Math.max(0, roomTotal + addonsTotal - state.discountAmount);
 
             if (roomPriceEl) roomPriceEl.textContent = formatRupiah(roomTotal);
             if (addonsPriceEl) addonsPriceEl.textContent = formatRupiah(addonsTotal);
             priceEl.textContent = formatRupiah(total);
             updateWizardReviewSummary();
+        }
+
+        function evaluatePromoClientSide(rawCode, room, dateStr, start, end, roomTotal, addonsTotal) {
+            const code = String(rawCode || '').trim().toUpperCase();
+            if (!code) {
+                return { valid: false, promoCode: '', label: '', discountAmount: 0, message: '' };
+            }
+
+            const diffMinutes = timeToMinutes(end) - timeToMinutes(start);
+            if (!room || diffMinutes <= 0) {
+                return { valid: false, promoCode: code, label: '', discountAmount: 0, message: 'Pilih ruang dan rentang jam yang valid terlebih dahulu.' };
+            }
+
+            if (code === 'HALFDAY15') {
+                const [y, m, d] = (dateStr || '').split('-').map(Number);
+                const dayOfWeek = (y && m && d) ? new Date(Date.UTC(y, m - 1, d)).getUTCDay() : 0;
+                const isWeekday = dayOfWeek >= 1 && dayOfWeek <= 5;
+                if (!isWeekday) {
+                    return { valid: false, promoCode: code, label: '', discountAmount: 0, message: 'HALFDAY15 hanya berlaku hari Senin – Jumat.' };
+                }
+                if (diffMinutes < 240) {
+                    return { valid: false, promoCode: code, label: '', discountAmount: 0, message: 'HALFDAY15 memerlukan durasi sewa minimal 4 jam.' };
+                }
+                return {
+                    valid: true,
+                    promoCode: 'HALFDAY15',
+                    label: 'Diskon 15% Paket Half-Day Hemat',
+                    discountAmount: Math.round(roomTotal * 0.15),
+                    message: 'Kode HALFDAY15 aktif (Diskon 15% sewa ruang).',
+                };
+            }
+
+            if (code === 'WORKSHOP25') {
+                const cat = getRoomCategoryInfo(room).code;
+                if (cat === 'SMALL') {
+                    return { valid: false, promoCode: code, label: '', discountAmount: 0, message: 'WORKSHOP25 hanya untuk ruang Medium/Boardroom atau Large/Conference.' };
+                }
+                if (diffMinutes !== 480) {
+                    return { valid: false, promoCode: code, label: '', discountAmount: 0, message: 'WORKSHOP25 memerlukan durasi seharian penuh (8 jam).' };
+                }
+                return {
+                    valid: true,
+                    promoCode: 'WORKSHOP25',
+                    label: 'Diskon 25% Paket Full-Day Workshop',
+                    discountAmount: Math.round(roomTotal * 0.25),
+                    message: 'Kode WORKSHOP25 aktif (Diskon 25% sewa ruang).',
+                };
+            }
+
+            if (code === 'PAGIPRODUKTIF') {
+                if (start !== '08:00') {
+                    return { valid: false, promoCode: code, label: '', discountAmount: 0, message: 'PAGIPRODUKTIF hanya berlaku untuk jadwal mulai pukul 08:00 WIB.' };
+                }
+                if (diffMinutes < 120) {
+                    return { valid: false, promoCode: code, label: '', discountAmount: 0, message: 'PAGIPRODUKTIF memerlukan durasi minimal 2 jam.' };
+                }
+                return {
+                    valid: true,
+                    promoCode: 'PAGIPRODUKTIF',
+                    label: 'Potongan Langsung Rp 50.000',
+                    discountAmount: Math.min(50000, Math.max(0, roomTotal + addonsTotal)),
+                    message: 'Kode PAGIPRODUKTIF aktif (Potongan Rp 50.000).',
+                };
+            }
+
+            return { valid: false, promoCode: code, label: '', discountAmount: 0, message: `Kode promo '${code}' tidak ditemukan.` };
+        }
+
+        function syncPromoDisplay() {
+            const promoRow = document.getElementById('side-promo-row');
+            const promoLabelEl = document.getElementById('bf-promo-label');
+            const discountEl = document.getElementById('bf-discount-preview');
+            const feedbackEl = document.getElementById('bf-promo-feedback');
+            const clearBtn = document.getElementById('bf-promo-clear-btn');
+
+            if (clearBtn) {
+                clearBtn.classList.toggle('hidden', !state.promoCode);
+            }
+
+            if (promoRow && promoLabelEl && discountEl) {
+                if (state.promoCode && state.discountAmount > 0) {
+                    promoRow.classList.remove('hidden');
+                    promoLabelEl.textContent = `Diskon (${state.promoCode}):`;
+                    discountEl.textContent = `- ${formatRupiah(state.discountAmount)}`;
+                } else {
+                    promoRow.classList.add('hidden');
+                }
+            }
+
+            if (feedbackEl) {
+                if (!state.promoCode) {
+                    feedbackEl.classList.add('hidden');
+                    feedbackEl.textContent = '';
+                } else if (state.promoError) {
+                    feedbackEl.classList.remove('hidden');
+                    feedbackEl.className = 'text-[11px] leading-snug font-semibold text-rose-600';
+                    feedbackEl.textContent = `⚠ ${state.promoError}`;
+                } else if (state.discountAmount > 0) {
+                    feedbackEl.classList.remove('hidden');
+                    feedbackEl.className = 'text-[11px] leading-snug font-semibold text-emerald-700';
+                    feedbackEl.textContent = `✓ ${state.promoLabel} (-${formatRupiah(state.discountAmount)})`;
+                }
+            }
+        }
+
+        async function applyPromoCode(codeOverride = null) {
+            const inputEl = document.getElementById('bf-promo-code');
+            const raw = codeOverride !== null ? codeOverride : (inputEl ? inputEl.value : '');
+            const code = String(raw || '').trim().toUpperCase();
+
+            if (inputEl) {
+                inputEl.value = code;
+            }
+
+            if (!code) {
+                clearPromoCode();
+                return;
+            }
+
+            state.promoCode = code;
+            const roomId = document.getElementById('bf-room')?.value;
+            const date = document.getElementById('bf-date')?.value;
+            const start = document.getElementById('bf-start')?.value;
+            const end = document.getElementById('bf-end')?.value;
+            const participants = Number(document.getElementById('bf-participants')?.value || 1);
+
+            if (roomId && date && start && end) {
+                try {
+                    const additional_facilities = Object.entries(state.selectedAddons).map(([id, quantity]) => ({
+                        id: Number(id),
+                        quantity: Number(quantity),
+                    }));
+                    const res = await fetch('/api/bookings/preview-promo', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                        body: JSON.stringify({
+                            room_id: Number(roomId),
+                            date,
+                            start_time: start,
+                            end_time: end,
+                            participants,
+                            additional_facilities,
+                            promo_code: code,
+                        }),
+                    });
+                    const json = await res.json();
+                    if (!res.ok) {
+                        state.discountAmount = 0;
+                        state.promoLabel = '';
+                        state.promoError = json.message || 'Kode promo tidak memenuhi syarat.';
+                        syncPromoDisplay();
+                        updatePricePreview();
+                        return;
+                    }
+                    state.promoError = '';
+                    state.promoLabel = json.data?.promo_label || code;
+                    state.discountAmount = Number(json.data?.discount_amount || 0);
+                } catch (err) {
+                    // Fallback to client-side evaluation in updatePricePreview
+                }
+            }
+
+            updatePricePreview();
+        }
+
+        function clearPromoCode() {
+            state.promoCode = '';
+            state.promoLabel = '';
+            state.discountAmount = 0;
+            state.promoError = '';
+            const inputEl = document.getElementById('bf-promo-code');
+            if (inputEl) inputEl.value = '';
+            syncPromoDisplay();
+            updatePricePreview();
         }
 
         function renderAvailabilitySlotsGrid(data) {
@@ -2089,6 +2315,7 @@
                 booker_name: document.getElementById('bf-name').value,
                 booker_contact: document.getElementById('bf-contact').value,
                 additional_facilities,
+                promo_code: state.promoCode && !state.promoError ? state.promoCode : null,
             };
 
             try {
@@ -2113,6 +2340,7 @@
                     document.getElementById('bf-name').value = loggedInCustomer?.name || '';
                     document.getElementById('bf-contact').value = loggedInCustomer?.phone || loggedInCustomer?.email || '';
                     state.selectedAddons = {};
+                    clearPromoCode();
                     renderBookingAddonsList();
                     goToBookingStep(1);
                     await loadRoomAvailability();
@@ -2150,6 +2378,11 @@
                 loadRooms(),
                 loadAdditionalFacilities(),
             ]);
+
+            const urlPromo = new URLSearchParams(window.location.search).get('promo');
+            if (urlPromo) {
+                await applyPromoCode(urlPromo);
+            }
         });
     </script>
 @endsection

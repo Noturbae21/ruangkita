@@ -471,6 +471,21 @@
                     addonsSubtotalEl.textContent = formatRupiah(q.additional_facilities_price || 0);
                 }
 
+                const discountRowEl = document.getElementById('qm-discount-row');
+                const promoCodeEl = document.getElementById('qm-promo-code');
+                const discountAmountEl = document.getElementById('qm-discount-amount');
+                const discountAmt = Number(q.discount_amount ?? b.discount_amount ?? 0);
+                const promoCodeVal = q.promo_code ?? b.promo_code ?? '';
+                if (discountRowEl && promoCodeEl && discountAmountEl) {
+                    if (promoCodeVal && discountAmt > 0) {
+                        discountRowEl.classList.remove('hidden');
+                        promoCodeEl.textContent = promoCodeVal;
+                        discountAmountEl.textContent = `- ${formatRupiah(discountAmt)}`;
+                    } else {
+                        discountRowEl.classList.add('hidden');
+                    }
+                }
+
                 const itemsTbody = document.getElementById('qm-invoice-items-tbody');
                 if (itemsTbody) {
                     const rows = [];

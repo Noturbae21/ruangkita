@@ -99,6 +99,10 @@
                             <td colspan="3" class="py-2 px-3.5 text-right font-semibold text-slate-500">Subtotal Opsi Tambahan (Add-ons):</td>
                             <td id="qm-addons-subtotal" class="py-2 px-3.5 text-right font-mono-code font-bold text-indigo-700">Rp 0</td>
                         </tr>
+                        <tr id="qm-discount-row" class="hidden bg-emerald-50/80">
+                            <td colspan="3" class="py-2 px-3.5 text-right font-bold text-emerald-800">Diskon Promo (<span id="qm-promo-code" class="font-mono-code">-</span>):</td>
+                            <td id="qm-discount-amount" class="py-2 px-3.5 text-right font-mono-code font-extrabold text-emerald-700">- Rp 0</td>
+                        </tr>
                         <tr id="qm-penalty-row" class="hidden bg-amber-50/80">
                             <td colspan="3" class="py-2 px-3.5 text-right font-bold text-amber-800">Denda Pembatalan (&lt; 2 Jam Sebelum Mulai · 50%):</td>
                             <td id="qm-penalty-amount" class="py-2 px-3.5 text-right font-mono-code font-extrabold text-amber-800">Rp 0</td>

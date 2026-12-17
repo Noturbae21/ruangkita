@@ -146,6 +146,8 @@ class BookingController extends Controller
                 'total_price' => $booking->total_price,
                 'room_price' => $apiData['room_price'],
                 'additional_facilities_price' => $apiData['additional_facilities_price'],
+                'promo_code' => $apiData['promo_code'] ?? null,
+                'discount_amount' => (int) ($apiData['discount_amount'] ?? 0),
                 'qris_payload' => $apiData['qris_payload'],
                 'payment_expired_at' => $apiData['payment_expired_at'],
                 'paid_at' => $apiData['paid_at'],
@@ -179,6 +181,21 @@ class BookingController extends Controller
         return response()->json([
             'message' => 'Jadwal booking berhasil diubah (reschedule).',
             'data' => $booking->toApiArray(),
+        ], 200);
+    }
+
+    /**
+     * Preview and validate a promo code against current booking selection.
+     */
+    public function previewPromo(Request $request): JsonResponse
+    {
+        $result = $this->bookingService->previewPromo($request->all());
+
+        return response()->json([
+            'message' => $result['promo_code']
+                ? "Kode promo {$result['promo_code']} berhasil diterapkan."
+                : 'Tidak ada kode promo yang diterapkan.',
+            'data' => $result,
         ], 200);
     }
 

@@ -230,10 +230,16 @@
                         <span class="block text-[10px] uppercase tracking-wider text-indigo-200 font-bold">Kode Promo</span>
                         <span class="font-mono-code text-sm font-extrabold tracking-wider text-white">HALFDAY15</span>
                     </div>
-                    <button type="button" onclick="copyPromoCode('HALFDAY15', this)"
-                        class="px-3.5 py-2 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-extrabold shadow-xs transition cursor-pointer">
-                        Salin Kode
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="copyPromoCode('HALFDAY15', this)"
+                            class="px-3 py-2 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-extrabold shadow-xs transition cursor-pointer">
+                            Salin Kode
+                        </button>
+                        <a href="{{ route('booking.portal', ['promo' => 'HALFDAY15']) }}"
+                            class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-extrabold transition">
+                            Pakai &rarr;
+                        </a>
+                    </div>
                 </div>
             </div>
 
@@ -254,10 +260,16 @@
                         <span class="block text-[10px] uppercase tracking-wider text-slate-400 font-bold">Kode Promo</span>
                         <span class="font-mono-code text-sm font-extrabold tracking-wider text-emerald-300">WORKSHOP25</span>
                     </div>
-                    <button type="button" onclick="copyPromoCode('WORKSHOP25', this)"
-                        class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold shadow-xs transition cursor-pointer">
-                        Salin Kode
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="copyPromoCode('WORKSHOP25', this)"
+                            class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold shadow-xs transition cursor-pointer">
+                            Salin Kode
+                        </button>
+                        <a href="{{ route('booking.portal', ['promo' => 'WORKSHOP25']) }}"
+                            class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-extrabold transition">
+                            Pakai &rarr;
+                        </a>
+                    </div>
                 </div>
             </div>
 
@@ -278,10 +290,16 @@
                         <span class="block text-[10px] uppercase tracking-wider text-slate-400 font-bold">Kode Promo</span>
                         <span class="font-mono-code text-sm font-extrabold tracking-wider text-indigo-700">PAGIPRODUKTIF</span>
                     </div>
-                    <button type="button" onclick="copyPromoCode('PAGIPRODUKTIF', this)"
-                        class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
-                        Salin Kode
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="copyPromoCode('PAGIPRODUKTIF', this)"
+                            class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
+                            Salin Kode
+                        </button>
+                        <a href="{{ route('booking.portal', ['promo' => 'PAGIPRODUKTIF']) }}"
+                            class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-extrabold transition">
+                            Pakai &rarr;
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>

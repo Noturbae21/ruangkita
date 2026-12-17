@@ -10,6 +10,7 @@ use App\Models\Room;
 use App\Support\Clock;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 class BookingService
@@ -72,13 +73,24 @@ class BookingService
                 );
             }
 
-            // FR-08: Server calculates room price + additional facilities price
+            // FR-08: Server calculates room price + additional facilities price - optional promo discount
             $durationMinutes = $startUtc->diffInMinutes($endUtc);
             $roomPrice = (int) round(($durationMinutes / 60) * $lockedRoom->price_per_hour);
 
             $resolvedAddonItems = $this->resolveAdditionalFacilities($requestedAddons, $durationMinutes, $participants);
             $addonsPrice = array_sum(array_column($resolvedAddonItems, 'subtotal'));
-            $totalPrice = $roomPrice + $addonsPrice;
+
+            $promoResult = $this->evaluatePromoCode(
+                $payload['promo_code'] ?? null,
+                $lockedRoom,
+                $startWib,
+                $durationMinutes,
+                $roomPrice,
+                $addonsPrice
+            );
+            $promoCode = $promoResult['promo_code'];
+            $discountAmount = $promoResult['discount_amount'];
+            $totalPrice = max(0, $roomPrice + $addonsPrice - $discountAmount);
 
             $bookingCode = $this->generateUniqueBookingCode($startWib);
             $paymentReference = 'QRIS-RK-' . strtoupper(substr(md5($bookingCode . microtime(true)), 0, 10));
@@ -107,8 +119,16 @@ class BookingService
                 'penalty_amount' => 0,
             ];
 
-            if (! empty($payload['user_id']) && \Illuminate\Support\Facades\Schema::hasColumn('bookings', 'user_id')) {
+            if (! empty($payload['user_id']) && Schema::hasColumn('bookings', 'user_id')) {
                 $bookingData['user_id'] = (int) $payload['user_id'];
+            }
+
+            if (Schema::hasColumn('bookings', 'promo_code')) {
+                $bookingData['promo_code'] = $promoCode;
+            }
+
+            if (Schema::hasColumn('bookings', 'discount_amount')) {
+                $bookingData['discount_amount'] = $discountAmount;
             }
 
             $booking = Booking::create($bookingData);
@@ -126,6 +146,177 @@ class BookingService
 
             return $booking;
         });
+    }
+
+    /**
+     * Validate and compute promo code discount without creating a booking.
+     *
+     * @return array{room_price: int, additional_facilities_price: int, promo_code: ?string, promo_label: ?string, discount_amount: int, total_price: int}
+     */
+    public function previewPromo(array $payload): array
+    {
+        foreach (['room_id', 'start_time', 'end_time'] as $field) {
+            if (! array_key_exists($field, $payload) || $payload[$field] === null || trim((string) $payload[$field]) === '') {
+                throw new DomainException("Field '{$field}' wajib diisi.", 400, 'INVALID_INPUT');
+            }
+        }
+
+        $room = Room::find((int) $payload['room_id']);
+        if (! $room) {
+            throw new DomainException('Ruang tidak ditemukan.', 404, 'ROOM_NOT_FOUND');
+        }
+
+        [$startUtc, $endUtc, $startWib] = $this->parseBookingTimes($payload);
+        $durationMinutes = $startUtc->diffInMinutes($endUtc);
+        if ($durationMinutes <= 0) {
+            throw new DomainException('Jam selesai harus setelah jam mulai.', 422, 'BR_06_INVALID_TIME_ORDER');
+        }
+
+        $participants = max(1, (int) ($payload['participants'] ?? 1));
+        $requestedAddons = $this->normalizeRequestedAdditionalFacilities($payload['additional_facilities'] ?? []);
+        $resolvedAddonItems = $this->resolveAdditionalFacilities($requestedAddons, $durationMinutes, $participants);
+
+        $roomPrice = (int) round(($durationMinutes / 60) * $room->price_per_hour);
+        $addonsPrice = array_sum(array_column($resolvedAddonItems, 'subtotal'));
+
+        $promoResult = $this->evaluatePromoCode(
+            $payload['promo_code'] ?? null,
+            $room,
+            $startWib,
+            $durationMinutes,
+            $roomPrice,
+            $addonsPrice
+        );
+
+        $totalPrice = max(0, $roomPrice + $addonsPrice - $promoResult['discount_amount']);
+
+        return [
+            'room_price' => $roomPrice,
+            'additional_facilities_price' => $addonsPrice,
+            'promo_code' => $promoResult['promo_code'],
+            'promo_label' => $promoResult['label'],
+            'discount_amount' => $promoResult['discount_amount'],
+            'total_price' => $totalPrice,
+        ];
+    }
+
+    /**
+     * Evaluate and validate a promo/discount code against booking eligibility rules.
+     *
+     * @return array{promo_code: ?string, discount_amount: int, label: ?string}
+     */
+    public function evaluatePromoCode(
+        mixed $rawCode,
+        Room $room,
+        Carbon $startWib,
+        int $durationMinutes,
+        int $roomPrice,
+        int $addonsPrice = 0
+    ): array {
+        $code = strtoupper(trim((string) ($rawCode ?? '')));
+        if ($code === '') {
+            return [
+                'promo_code' => null,
+                'discount_amount' => 0,
+                'label' => null,
+            ];
+        }
+
+        return match ($code) {
+            'HALFDAY15' => $this->applyHalfDayPromo($room, $startWib, $durationMinutes, $roomPrice),
+            'WORKSHOP25' => $this->applyWorkshopPromo($room, $durationMinutes, $roomPrice),
+            'PAGIPRODUKTIF' => $this->applyMorningPromo($startWib, $durationMinutes, $roomPrice, $addonsPrice),
+            default => throw new DomainException(
+                "Kode promo '{$code}' tidak ditemukan atau sudah tidak berlaku.",
+                422,
+                'INVALID_PROMO_CODE'
+            ),
+        };
+    }
+
+    /**
+     * @return array{promo_code: string, discount_amount: int, label: string}
+     */
+    protected function applyHalfDayPromo(Room $room, Carbon $startWib, int $durationMinutes, int $roomPrice): array
+    {
+        if (! $startWib->isWeekday()) {
+            throw new DomainException(
+                'Kode promo HALFDAY15 hanya berlaku pada hari Senin – Jumat.',
+                422,
+                'PROMO_NOT_ELIGIBLE'
+            );
+        }
+
+        if ($durationMinutes < 240) {
+            throw new DomainException(
+                'Kode promo HALFDAY15 berlaku untuk durasi sewa minimal 4 jam.',
+                422,
+                'PROMO_NOT_ELIGIBLE'
+            );
+        }
+
+        return [
+            'promo_code' => 'HALFDAY15',
+            'discount_amount' => (int) round($roomPrice * 0.15),
+            'label' => 'Diskon 15% Paket Half-Day Hemat',
+        ];
+    }
+
+    /**
+     * @return array{promo_code: string, discount_amount: int, label: string}
+     */
+    protected function applyWorkshopPromo(Room $room, int $durationMinutes, int $roomPrice): array
+    {
+        $isPodOrSmall = $room->capacity <= 6 || strtoupper((string) $room->layout_type) === Room::LAYOUT_POD;
+        if ($isPodOrSmall) {
+            throw new DomainException(
+                'Kode promo WORKSHOP25 hanya berlaku untuk ruang kategori Medium / Boardroom atau Large / Conference Hall.',
+                422,
+                'PROMO_NOT_ELIGIBLE'
+            );
+        }
+
+        if ($durationMinutes !== 480) {
+            throw new DomainException(
+                'Kode promo WORKSHOP25 berlaku untuk sewa seharian penuh (8 jam).',
+                422,
+                'PROMO_NOT_ELIGIBLE'
+            );
+        }
+
+        return [
+            'promo_code' => 'WORKSHOP25',
+            'discount_amount' => (int) round($roomPrice * 0.25),
+            'label' => 'Diskon 25% Paket Full-Day Workshop',
+        ];
+    }
+
+    /**
+     * @return array{promo_code: string, discount_amount: int, label: string}
+     */
+    protected function applyMorningPromo(Carbon $startWib, int $durationMinutes, int $roomPrice, int $addonsPrice): array
+    {
+        if ($startWib->format('H:i') !== '08:00') {
+            throw new DomainException(
+                'Kode promo PAGIPRODUKTIF hanya berlaku untuk jadwal mulai pukul 08:00 WIB.',
+                422,
+                'PROMO_NOT_ELIGIBLE'
+            );
+        }
+
+        if ($durationMinutes < 120) {
+            throw new DomainException(
+                'Kode promo PAGIPRODUKTIF berlaku untuk durasi minimal 2 jam.',
+                422,
+                'PROMO_NOT_ELIGIBLE'
+            );
+        }
+
+        return [
+            'promo_code' => 'PAGIPRODUKTIF',
+            'discount_amount' => min(50000, max(0, $roomPrice + $addonsPrice)),
+            'label' => 'Potongan Langsung Rp 50.000 (Pagi Produktif)',
+        ];
     }
 
     /**
