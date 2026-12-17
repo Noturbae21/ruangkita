@@ -35,7 +35,7 @@
 
     @if (app()->environment('staging'))
     <div class="bg-amber-500 text-slate-950 text-xs font-extrabold text-center py-2 px-4 tracking-wide">
-        STAGING ENVIRONMENT (Branch develop) — Pratinjau Fitur Sebelum Rilis ke Production • {{ config('app.version', 'v2.0.0') }}
+        STAGING ENVIRONMENT (Branch develop) — Pratinjau Fitur Sebelum Rilis ke Production • {{ config('app.version', 'v2.1.0-staging') }}
     </div>
     @endif
 
@@ -59,6 +59,7 @@
 
             <!-- Anchor Links -->
             <nav class="hidden md:flex items-center gap-6 text-xs font-bold text-slate-600">
+                <a href="#promo-paket" class="text-indigo-600 hover:text-indigo-700 transition">Promo Paket</a>
                 <a href="#katalog-ruangan" class="hover:text-indigo-600 transition">Katalog Ruangan</a>
                 <a href="#alur-sewa" class="hover:text-indigo-600 transition">Cara Sewa</a>
                 <a href="#fasilitas-tambahan" class="hover:text-indigo-600 transition">Opsi Tambahan</a>
@@ -188,6 +189,99 @@
                         <p class="text-xl font-extrabold text-amber-400">&ge; 2 Jam Gratis</p>
                         <p class="text-xs text-slate-300">Bebas denda Rp 0 (&ge; 2 jam)</p>
                     </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 0: Promo & Diskon Paket Meeting -->
+    <section id="promo-paket" class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-4 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div class="space-y-1.5">
+                <span class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-emerald-600">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    Penawaran Spesial RuangKita
+                </span>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Promo &amp; Diskon Paket Meeting</h2>
+                <p class="text-xs sm:text-sm text-slate-500">Hemat biaya rapat rutin hingga <em>full-day workshop</em> dengan paket bundling resmi kami.</p>
+            </div>
+            <a href="{{ route('booking.portal') }}"
+                class="inline-flex items-center gap-1.5 text-xs font-extrabold text-indigo-600 hover:text-indigo-700 transition">
+                <span>Klaim di Halaman Sewa</span>
+                <span>&rarr;</span>
+            </a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <!-- Promo Card 1 -->
+            <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 to-violet-700 text-white p-6 shadow-md flex flex-col justify-between gap-5">
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-[10px] font-extrabold uppercase tracking-wider">Best Seller</span>
+                        <span class="text-lg font-extrabold text-amber-300">Diskon 15%</span>
+                    </div>
+                    <h3 class="text-lg font-extrabold">Paket Half-Day Hemat (4 Jam)</h3>
+                    <p class="text-xs text-indigo-100 leading-relaxed">
+                        Ideal untuk <em>sprint planning</em> atau rapat klien setengah hari. Berlaku untuk semua tipe ruang di hari Senin – Jumat.
+                    </p>
+                </div>
+                <div class="pt-3.5 border-t border-white/15 flex items-center justify-between gap-2">
+                    <div>
+                        <span class="block text-[10px] uppercase tracking-wider text-indigo-200 font-bold">Kode Promo</span>
+                        <span class="font-mono-code text-sm font-extrabold tracking-wider text-white">HALFDAY15</span>
+                    </div>
+                    <button type="button" onclick="copyPromoCode('HALFDAY15', this)"
+                        class="px-3.5 py-2 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-extrabold shadow-xs transition cursor-pointer">
+                        Salin Kode
+                    </button>
+                </div>
+            </div>
+
+            <!-- Promo Card 2 -->
+            <div class="relative overflow-hidden rounded-3xl bg-slate-900 text-white p-6 border border-slate-800 shadow-md flex flex-col justify-between gap-5">
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold uppercase tracking-wider">Gratis Add-on</span>
+                        <span class="text-lg font-extrabold text-emerald-400">Diskon 25%</span>
+                    </div>
+                    <h3 class="text-lg font-extrabold">Paket Full-Day Workshop (8 Jam)</h3>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                        Sewa ruang Boardroom atau Conference Hall seharian penuh, langsung hemat 25% plus bonus <em>Coffee Break</em> standar.
+                    </p>
+                </div>
+                <div class="pt-3.5 border-t border-slate-800 flex items-center justify-between gap-2">
+                    <div>
+                        <span class="block text-[10px] uppercase tracking-wider text-slate-400 font-bold">Kode Promo</span>
+                        <span class="font-mono-code text-sm font-extrabold tracking-wider text-emerald-300">WORKSHOP25</span>
+                    </div>
+                    <button type="button" onclick="copyPromoCode('WORKSHOP25', this)"
+                        class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold shadow-xs transition cursor-pointer">
+                        Salin Kode
+                    </button>
+                </div>
+            </div>
+
+            <!-- Promo Card 3 -->
+            <div class="relative overflow-hidden rounded-3xl bg-white text-slate-900 p-6 border border-amber-200 shadow-2xs flex flex-col justify-between gap-5">
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase tracking-wider">Early Bird</span>
+                        <span class="text-lg font-extrabold text-indigo-700">Potongan Rp 50rb</span>
+                    </div>
+                    <h3 class="text-lg font-extrabold">Promo Pagi Produktif (08.00–11.00)</h3>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        Mulai rapat lebih awal pukul 08.00 WIB minimal durasi 2 jam dan nikmati potongan langsung Rp 50.000 via pembayaran QRIS.
+                    </p>
+                </div>
+                <div class="pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <div>
+                        <span class="block text-[10px] uppercase tracking-wider text-slate-400 font-bold">Kode Promo</span>
+                        <span class="font-mono-code text-sm font-extrabold tracking-wider text-indigo-700">PAGIPRODUKTIF</span>
+                    </div>
+                    <button type="button" onclick="copyPromoCode('PAGIPRODUKTIF', this)"
+                        class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
+                        Salin Kode
+                    </button>
                 </div>
             </div>
         </div>
@@ -382,7 +476,7 @@
                 <span>•</span>
                 <span>Sistem Pemesanan Ruang Rapat</span>
                 <span>•</span>
-                <span class="font-mono-code font-semibold text-indigo-600">{{ config('app.version', 'v2.0.0') }}</span>
+                <span class="font-mono-code font-semibold text-indigo-600">{{ config('app.version', 'v2.1.0-staging') }}</span>
                 @if (app()->environment('staging'))
                     <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold uppercase text-[10px]">Staging</span>
                 @endif
@@ -477,6 +571,20 @@
 
         function formatRupiah(amount) {
             return 'Rp ' + Number(amount || 0).toLocaleString('id-ID');
+        }
+
+        function copyPromoCode(code, btn) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).catch(() => {});
+            }
+            if (!btn) return;
+            const original = btn.textContent;
+            btn.textContent = '✓ Tersalin!';
+            btn.disabled = true;
+            setTimeout(() => {
+                btn.textContent = original;
+                btn.disabled = false;
+            }, 1800);
         }
 
         function getCategoryInfo(room) {
